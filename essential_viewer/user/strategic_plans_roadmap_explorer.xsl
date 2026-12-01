@@ -19,6 +19,7 @@
     <xsl:variable name="planPerfMeasureInstances" select="/node()/simple_instance[supertype='Performance_Measure'][name=$allStrategicPlans/own_slot_value[slot_reference='performance_measures']/value]"/>
     <xsl:variable name="planPerfCategories" select="/node()/simple_instance[type='Performance_Measure_Category'][name=$planPerfMeasureInstances/own_slot_value[slot_reference='pm_category']/value]"/>
     <xsl:variable name="planSQValues" select="/node()/simple_instance[supertype='Service_Quality_Value'][name=$planPerfMeasureInstances/own_slot_value[slot_reference='pm_performance_value']/value]"/>
+    <xsl:variable name="planQualities" select="/node()/simple_instance[supertype='Service_Quality'][name=$planSQValues/own_slot_value[slot_reference='usage_of_service_quality']/value]"/>
 
     <xsl:template match="knowledge_base">
         <xsl:call-template name="docType"/>
@@ -77,6 +78,16 @@
                     .detail-meta .meta-item{background:#F5F0FF;padding:8px 12px;border-radius:6px}
                     .detail-meta .meta-label{font-size:11px;color:#7d1fe0;text-transform:uppercase;font-weight:700}
                     .detail-meta .meta-value{font-size:14px;font-weight:600;color:#361A54}
+                    .pm-cat{border:1px solid #DDBDFF;border-radius:8px;margin-bottom:8px;overflow:hidden}
+                    .pm-cat-head{display:flex;align-items:center;gap:8px;padding:10px 12px;cursor:pointer;background:#F5F0FF;font-weight:700;color:#361A54;user-select:none}
+                    .pm-cat-head:hover{background:#EDE4FF}
+                    .pm-caret{font-size:12px;transition:transform 0.2s;flex-shrink:0}
+                    .pm-cat-head.open .pm-caret{transform:rotate(90deg)}
+                    .pm-cat-name{flex:1}
+                    .pm-cat-count{font-size:12px;font-weight:500;color:#6B7280}
+                    .pm-cat-sum{background:#993AFF;color:#fff;border-radius:12px;padding:2px 10px;font-size:12px;font-weight:700;white-space:nowrap}
+                    .pm-cat-body{display:none;padding:0}
+                    .pm-cat-body.open{display:block}
                     .perf-table{width:100%;border-collapse:collapse;font-size:13px}
                     .perf-table th{background:#361A54;color:#fff;padding:8px;text-align:left;border-bottom:1px solid #ddd}
                     .perf-table td{padding:8px;border-bottom:1px solid #EDE4FF}
@@ -100,7 +111,7 @@
                     var allRoadmaps = [];
                     var allProjects = [];
                     var techCapabilities = [];
-                    var planPerfMeasures = [<xsl:for-each select="$allStrategicPlans"><xsl:variable name="thisPlanPerfMeasures" select="$planPerfMeasureInstances[name=current()/own_slot_value[slot_reference='performance_measures']/value]"/><xsl:if test="$thisPlanPerfMeasures">{"id":"<xsl:value-of select="eas:getSafeJSString(current()/name)"/>","measures":[<xsl:for-each select="$thisPlanPerfMeasures"><xsl:variable name="thisCat" select="$planPerfCategories[name=current()/own_slot_value[slot_reference='pm_category']/value]"/><xsl:variable name="thisSQV" select="$planSQValues[name=current()/own_slot_value[slot_reference='pm_performance_value']/value][1]"/>{"category":"<xsl:value-of select="eas:getSafeJSString(string($thisCat[1]/own_slot_value[slot_reference='name']/value))"/>","value":"<xsl:value-of select="eas:getSafeJSString(string($thisSQV/own_slot_value[slot_reference='name']/value))"/>","score":"<xsl:value-of select="$thisSQV/own_slot_value[slot_reference='service_quality_value_score']/value"/>"}<xsl:if test="not(position()=last())">,</xsl:if></xsl:for-each>]}<xsl:if test="not(position()=last())">,</xsl:if></xsl:if></xsl:for-each>];
+                    var planPerfMeasures = [<xsl:for-each select="$allStrategicPlans"><xsl:variable name="thisPlanPerfMeasures" select="$planPerfMeasureInstances[name=current()/own_slot_value[slot_reference='performance_measures']/value]"/><xsl:if test="$thisPlanPerfMeasures">{"id":"<xsl:value-of select="eas:getSafeJSString(current()/name)"/>","measures":[<xsl:for-each select="$thisPlanPerfMeasures"><xsl:variable name="thisCat" select="$planPerfCategories[name=current()/own_slot_value[slot_reference='pm_category']/value]"/><xsl:variable name="thisSQV" select="$planSQValues[name=current()/own_slot_value[slot_reference='pm_performance_value']/value][1]"/>{"category":"<xsl:value-of select="eas:getSafeJSString(string($thisCat[1]/own_slot_value[slot_reference='name']/value))"/>","value":"<xsl:value-of select="eas:getSafeJSString(string($thisSQV/own_slot_value[slot_reference='name']/value))"/>","score":"<xsl:value-of select="$thisSQV/own_slot_value[slot_reference='service_quality_value_score']/value"/>","label":"<xsl:value-of select="eas:getSafeJSString(string($thisSQV/own_slot_value[slot_reference='service_quality_value_value']/value))"/>","quality":"<xsl:value-of select="eas:getSafeJSString(string($planQualities[name=$thisSQV/own_slot_value[slot_reference='usage_of_service_quality']/value][1]/own_slot_value[slot_reference='name']/value))"/>"}<xsl:if test="not(position()=last())">,</xsl:if></xsl:for-each>]}<xsl:if test="not(position()=last())">,</xsl:if></xsl:if></xsl:for-each>];
                     var selectedRoadmapFilter = 'all';
                     // Multi-select set of chosen priorities. Empty set = show all priorities.
                     var selectedPriorities = {};
@@ -236,6 +247,52 @@
                             }
                         }
                         return '';
+                    }
+
+                    // ---- Performance measures grouped by category, with a calculated summary per category ----
+                    var PM_CAT_ORDER = ['DSP - Benefit', 'DSP - Sizing', 'Priority', 'Risk Score'];
+                    function pmEsc(s){ return String(s === null || s === undefined ? '' : s).replace(/&amp;/g,'&amp;amp;').replace(/&lt;/g,'&amp;lt;').replace(/&gt;/g,'&amp;gt;'); }
+
+                    // Summary for one category: a single measure shows its value label; several show the average score
+                    function pmCategorySummary(ms){
+                        var scores = ms.map(function(m){ return parseFloat(m.score); }).filter(function(n){ return !isNaN(n); });
+                        if (ms.length === 1) return ms[0].label || ms[0].value || '-';
+                        if (!scores.length) return ms.length + ' measures';
+                        var sum = scores.reduce(function(a, b){ return a + b; }, 0);
+                        return 'Avg ' + (sum / scores.length).toFixed(1);
+                    }
+
+                    function perfCategoriesHtml(measures){
+                        var groups = {};
+                        measures.forEach(function(m){
+                            var key = m.category || 'Uncategorised';
+                            (groups[key] = groups[key] || []).push(m);
+                        });
+                        var keys = Object.keys(groups).sort(function(a, b){
+                            var ia = PM_CAT_ORDER.indexOf(a), ib = PM_CAT_ORDER.indexOf(b);
+                            if (ia === -1) ia = 98; if (ib === -1) ib = 98;
+                            if (a === 'Uncategorised') ia = 99; if (b === 'Uncategorised') ib = 99;
+                            return ia - ib || a.localeCompare(b);
+                        });
+                        var html = '';
+                        keys.forEach(function(k){
+                            var ms = groups[k].slice().sort(function(a, b){ return (a.quality || '').localeCompare(b.quality || ''); });
+                            html += '&lt;div class="pm-cat"&gt;';
+                            html += '&lt;div class="pm-cat-head" onclick="togglePmCat(this)"&gt;&lt;span class="pm-caret"&gt;&#9656;&lt;/span&gt;&lt;span class="pm-cat-name"&gt;' + pmEsc(k) + '&lt;/span&gt;'
+                                + '&lt;span class="pm-cat-count"&gt;' + ms.length + (ms.length === 1 ? ' measure' : ' measures') + '&lt;/span&gt;'
+                                + '&lt;span class="pm-cat-sum"&gt;' + pmEsc(pmCategorySummary(ms)) + '&lt;/span&gt;&lt;/div&gt;';
+                            html += '&lt;div class="pm-cat-body"&gt;&lt;table class="perf-table"&gt;&lt;thead&gt;&lt;tr&gt;&lt;th&gt;Measure&lt;/th&gt;&lt;th&gt;Value&lt;/th&gt;&lt;th&gt;Score&lt;/th&gt;&lt;/tr&gt;&lt;/thead&gt;&lt;tbody&gt;';
+                            ms.forEach(function(m){
+                                html += '&lt;tr&gt;&lt;td&gt;' + pmEsc(m.quality || '-') + '&lt;/td&gt;&lt;td&gt;' + pmEsc(m.label || m.value || '-') + '&lt;/td&gt;&lt;td&gt;' + pmEsc(m.score === '' || m.score === undefined ? '-' : m.score) + '&lt;/td&gt;&lt;/tr&gt;';
+                            });
+                            html += '&lt;/tbody&gt;&lt;/table&gt;&lt;/div&gt;&lt;/div&gt;';
+                        });
+                        return html;
+                    }
+                    function togglePmCat(head){
+                        head.classList.toggle('open');
+                        var body = head.nextElementSibling;
+                        if (body) body.classList.toggle('open');
                     }
 
                     function getPlanMeasures(planId) {
@@ -391,11 +448,7 @@
                             html += '&lt;p&gt;&lt;strong&gt;Priority:&lt;/strong&gt; ' + planPriority + '&lt;/p&gt;';
                         }
                         if (measures.length &gt; 0) {
-                            html += '&lt;table class="perf-table"&gt;&lt;thead&gt;&lt;tr&gt;&lt;th&gt;Category&lt;/th&gt;&lt;th&gt;Value&lt;/th&gt;&lt;th&gt;Score&lt;/th&gt;&lt;/tr&gt;&lt;/thead&gt;&lt;tbody&gt;';
-                            measures.forEach(function(m) {
-                                html += '&lt;tr&gt;&lt;td&gt;' + (m.category || '-') + '&lt;/td&gt;&lt;td&gt;' + (m.value || '-') + '&lt;/td&gt;&lt;td&gt;' + (m.score || '-') + '&lt;/td&gt;&lt;/tr&gt;';
-                            });
-                            html += '&lt;/tbody&gt;&lt;/table&gt;';
+                            html += perfCategoriesHtml(measures);
                         } else {
                             html += '&lt;p style="color:#999;"&gt;No performance measures found for this plan.&lt;/p&gt;';
                         }
