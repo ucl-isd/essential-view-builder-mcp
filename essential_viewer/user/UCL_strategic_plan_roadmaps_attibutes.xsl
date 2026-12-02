@@ -313,7 +313,7 @@
 						if(plan.description){
 							html += '&lt;div class="plan-desc"&gt;' + plan.description + '&lt;/div&gt;';
 						}
-						html += '&lt;div style="margin-top:4px;"&gt;&lt;ul style="list-style:disc;padding-left:16px;margin:0;"&gt;&lt;li&gt;&lt;a href="report?XML=reportXML.xml&amp;PMA=' + plan.id + '&amp;cl=en-gb&amp;XSL=enterprise%2Fcore_el_strategic_plan_summary.xsl&amp;PAGEXSL=&amp;LABEL=Strategic+Plan+Summary+-' + plan.id + 'Link&amp;essscope=W10%253D" target="_blank" style="font-size:11px;color:#993bff;"&gt;View ' + plan.name + '&lt;/a&gt;&lt;/li&gt;';
+						html += '&lt;div style="margin-top:4px;"&gt;&lt;ul style="list-style:disc;padding-left:16px;margin:0;"&gt;&lt;li&gt;&lt;a href="report?XML=reportXML.xml&amp;PMA=' + plan.id + '&amp;cl=en-gb&amp;XSL=user%2Fucl_strategic_plan_summary.xsl&amp;PAGEXSL=&amp;LABEL=Strategic+Plan+Summary+-' + plan.id + 'Link&amp;essscope=W10%253D" target="_blank" style="font-size:11px;color:#993bff;"&gt;View ' + plan.name + '&lt;/a&gt;&lt;/li&gt;';
 						html += '&lt;li&gt;&lt;a href="report?XML=reportXML.xml&amp;PMA=' + plan.id + '&amp;cl=en-gb&amp;XSL=ess_editor.xsl&amp;LABEL=Strategic%20Plan%20Editor&amp;EDITOR=store_110_Class30000&amp;SECTION=" target="_blank" style="font-size:11px;color:#993bff;"&gt;Edit ' + plan.name + '&lt;/a&gt;&lt;/li&gt;&lt;/ul&gt;&lt;/div&gt;';
 						html += '&lt;/td&gt;';
 						/* Priority column - same pattern as Benefits/DSP */
